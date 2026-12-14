@@ -1,0 +1,102 @@
+[
+  {
+    "question": "How do I inject shared pagination parameters into a FastAPI route?",
+    "expected_source_file": "fastapi-dependencies.md",
+    "expected_section_title": "Declaring Dependencies with Depends"
+  },
+  {
+    "question": "How do I ensure a database session is closed after a FastAPI endpoint finishes?",
+    "expected_source_file": "fastapi-dependencies.md",
+    "expected_section_title": "Dependencies with Yield for Resource Cleanup"
+  },
+  {
+    "question": "How does use_cache=False change FastAPI dependency execution?",
+    "expected_source_file": "fastapi-dependencies.md",
+    "expected_section_title": "Dependency Caching Within a Request"
+  },
+  {
+    "question": "What should I use instead of @app.on_event('startup') in FastAPI?",
+    "expected_source_file": "fastapi-dependencies.md",
+    "expected_section_title": "Application Lifespan Events"
+  },
+  {
+    "question": "How do I mock a dependency in pytest using app.dependency_overrides?",
+    "expected_source_file": "fastapi-dependencies.md",
+    "expected_section_title": "Overriding Dependencies in Tests"
+  },
+  {
+    "question": "Why does combining allow_origins=['*'] with allow_credentials=True fail in CORSMiddleware?",
+    "expected_source_file": "fastapi-middleware-and-errors.md",
+    "expected_section_title": "Configuring CORSMiddleware"
+  },
+  {
+    "question": "In what order do multiple FastAPI HTTP middlewares execute?",
+    "expected_source_file": "fastapi-middleware-and-errors.md",
+    "expected_section_title": "Custom HTTP Middleware Execution Order"
+  },
+  {
+    "question": "How do I include a WWW-Authenticate header when raising a 401 HTTPException?",
+    "expected_source_file": "fastapi-middleware-and-errors.md",
+    "expected_section_title": "Raising HTTPException vs Custom Exception Handlers"
+  },
+  {
+    "question": "How can I customize the default 422 response for RequestValidationError in FastAPI?",
+    "expected_source_file": "fastapi-middleware-and-errors.md",
+    "expected_section_title": "Handling RequestValidationError"
+  },
+  {
+    "question": "When should I use Celery instead of FastAPI BackgroundTasks?",
+    "expected_source_file": "fastapi-middleware-and-errors.md",
+    "expected_section_title": "Background Tasks vs Task Queues"
+  },
+  {
+    "question": "What is the difference between <=>, <->, and <#> operators in pgvector?",
+    "expected_source_file": "supabase-pgvector.md",
+    "expected_section_title": "Choosing Distance Operators in pgvector"
+  },
+  {
+    "question": "What is the maximum vector dimension supported by a standard pgvector HNSW index?",
+    "expected_source_file": "supabase-pgvector.md",
+    "expected_section_title": "HNSW vs IVFFlat Vector Indexes"
+  },
+  {
+    "question": "Why should I use websearch_to_tsquery instead of to_tsquery for user search input?",
+    "expected_source_file": "supabase-pgvector.md",
+    "expected_section_title": "Full-Text Search with tsvector and GIN Indexes"
+  },
+  {
+    "question": "How does Reciprocal Rank Fusion combine vector search and full-text search scores?",
+    "expected_source_file": "supabase-pgvector.md",
+    "expected_section_title": "Reciprocal Rank Fusion (RRF) for Hybrid Search"
+  },
+  {
+    "question": "How do I call a PostgreSQL RPC function like match_chunks_hybrid from supabase-py?",
+    "expected_source_file": "supabase-pgvector.md",
+    "expected_section_title": "Calling Postgres RPC Functions from supabase-py"
+  },
+  {
+    "question": "What happens to anon and authenticated queries right after enabling Row Level Security on a table?",
+    "expected_source_file": "supabase-rls-and-auth.md",
+    "expected_section_title": "Enabling Row Level Security"
+  },
+  {
+    "question": "Why should I wrap auth.uid() inside (select auth.uid()) in a Supabase RLS policy?",
+    "expected_source_file": "supabase-rls-and-auth.md",
+    "expected_section_title": "Writing Policies with auth.uid()"
+  },
+  {
+    "question": "What is the difference between USING and WITH CHECK in PostgreSQL RLS policies?",
+    "expected_source_file": "supabase-rls-and-auth.md",
+    "expected_section_title": "USING vs WITH CHECK Clauses"
+  },
+  {
+    "question": "What indexes should I add to avoid sequential scans on RLS-protected tables?",
+    "expected_source_file": "supabase-rls-and-auth.md",
+    "expected_section_title": "Indexing Columns Used in RLS Policies"
+  },
+  {
+    "question": "Why must the Supabase service_role key never be placed in VITE_* frontend environment variables?",
+    "expected_source_file": "supabase-rls-and-auth.md",
+    "expected_section_title": "Service Role vs Anon Key Security"
+  }
+]
