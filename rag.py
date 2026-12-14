@@ -266,7 +266,7 @@ def generate_general_answer(question: str) -> str:
         model=GENERATION_MODEL,
         system_instruction=GENERAL_TECH_SYSTEM_PROMPT,
         input=question,
-        generation_config={"temperature": 0.2},
+        generation_config={"temperature": 0.2, "thinking_level": "minimal"},
         store=False,
     )
     return (interaction.output_text or "").strip()
@@ -316,7 +316,7 @@ def answer_question(
             model=GENERATION_MODEL,
             system_instruction=DOCS_SYSTEM_PROMPT,
             input=user_prompt,
-            generation_config={"temperature": 0.1},
+            generation_config={"temperature": 0.1, "thinking_level": "minimal"},
             store=False,
         )
         answer_text = (interaction.output_text or "").strip()

@@ -65,23 +65,37 @@ function CodeBlock({ language, code }) {
   );
 }
 
+function renderInlineCode(str, keyPrefix) {
+  const parts = str.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={`${keyPrefix}-code-${idx}`}
+          className="rounded-md border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[12px] font-medium text-slate-800"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 function renderInlineFormatting(text, keyPrefix) {
   const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   return tokens.map((token, idx) => {
     if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
       return (
-        <code
-          key={`${keyPrefix}-c-${idx}`}
-          className="rounded-md border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[12px] font-medium text-slate-800"
-        >
-          {token.slice(1, -1)}
-        </code>
+        <React.Fragment key={`${keyPrefix}-c-${idx}`}>
+          {renderInlineCode(token, `${keyPrefix}-c-${idx}`)}
+        </React.Fragment>
       );
     }
     if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
       return (
         <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-slate-950">
-          {token.slice(2, -2)}
+          {renderInlineCode(token.slice(2, -2), `${keyPrefix}-b-${idx}`)}
         </strong>
       );
     }
