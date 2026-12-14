@@ -2,6 +2,10 @@
 
 A production-style technical documentation Q&A assistant built without LangChain or n8n — featuring Markdown heading-aware chunking, Supabase `pgvector` + PostgreSQL full-text **Hybrid Search (Reciprocal Rank Fusion)**, strict inline `[source_file — section_title]` citations, hallucination refusal guardrails, and automated **Recall@5** evaluation.
 
+## Demo
+
+![DevDocs RAG Demo](./assets/demo-screenshot.jpg)
+
 ## Architecture
 
 ```text
