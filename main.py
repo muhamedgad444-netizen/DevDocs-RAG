@@ -46,11 +46,21 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 # Request / Response Schemas
 # ---------------------------------------------------------------------------
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=1000, description="Developer question")
     mode: Literal["hybrid", "vector"] = Field(
         default="hybrid",
         description="Retrieval mode: 'hybrid' (vector + FTS via RRF) or 'vector' (cosine only)",
+    )
+    history: list[ChatMessage] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Recent conversation turns in chronological order",
     )
 
 
@@ -78,6 +88,7 @@ class AskResponse(BaseModel):
     latency_ms: float
     mode: Literal["hybrid", "vector"]
     source_type: Literal["docs", "general", "greeting"]
+    standalone_question: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +106,8 @@ def ask(payload: AskRequest) -> dict:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     try:
-        return answer_question(question=question, mode=payload.mode)
+        history = [msg.model_dump() for msg in payload.history]
+        return answer_question(question=question, mode=payload.mode, history=history)
     except KeyError as exc:
         raise HTTPException(
             status_code=500,

@@ -235,6 +235,16 @@ export default function AnswerCard({ entry }) {
           </span>
         </div>
 
+        {entry.standalone_question &&
+          entry.standalone_question.trim().toLowerCase() !== entry.question.trim().toLowerCase() && (
+            <div className="mb-3.5 flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 font-mono text-[11px] text-slate-500">
+              <span className="shrink-0 font-semibold text-slate-600">Memory query:</span>
+              <span className="truncate" title={entry.standalone_question}>
+                {entry.standalone_question}
+              </span>
+            </div>
+          )}
+
         <AnswerBody
           answer={entry.answer}
           onCitationClick={handleCitationClick}

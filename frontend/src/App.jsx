@@ -3,6 +3,8 @@ import AnswerCard from "./components/AnswerCard.jsx";
 import ModeToggle from "./components/ModeToggle.jsx";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
+const MAX_HISTORY_TURNS = 5;
+const MAX_HISTORY_CHARS = 2000;
 
 const SAMPLE_QUESTIONS = [
   {
@@ -38,10 +40,19 @@ export default function App() {
     setError(null);
 
     try {
+      const history = messages
+        .slice(0, MAX_HISTORY_TURNS)
+        .reverse()
+        .flatMap((entry) => [
+          { role: "user", content: entry.question.slice(0, MAX_HISTORY_CHARS) },
+          { role: "assistant", content: (entry.answer || "").slice(0, MAX_HISTORY_CHARS) },
+        ])
+        .filter((msg) => msg.content.trim().length > 0);
+
       const response = await fetch(`${API_BASE}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed, mode }),
+        body: JSON.stringify({ question: trimmed, mode, history }),
       });
 
       const data = await response.json();
@@ -97,17 +108,25 @@ export default function App() {
 
           <div className="flex items-center gap-2.5">
             {messages.length > 0 && (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setMessages([]);
-                  setError(null);
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
-              >
-                New Chat
-              </button>
+              <>
+                <span
+                  title="Recent Q&A turns kept in session memory for follow-up questions"
+                  className="hidden rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-700 sm:inline-flex"
+                >
+                  Memory: {Math.min(messages.length, MAX_HISTORY_TURNS)}/{MAX_HISTORY_TURNS}
+                </span>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setMessages([]);
+                    setError(null);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                >
+                  New Chat
+                </button>
+              </>
             )}
             <ModeToggle mode={mode} onChange={setMode} disabled={loading} />
           </div>

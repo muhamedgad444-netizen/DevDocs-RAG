@@ -41,6 +41,8 @@ EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "768"))
 GENERATION_MODEL = os.getenv("GEMINI_GENERATION_MODEL", "gemini-3.1-flash-lite")
 TOP_K = int(os.getenv("TOP_K", "5"))
 MIN_SIMILARITY = float(os.getenv("MIN_SIMILARITY_THRESHOLD", "0.60"))
+MAX_HISTORY_MESSAGES = int(os.getenv("MAX_HISTORY_MESSAGES", "10"))
+MAX_HISTORY_ITEM_CHARS = 1500
 
 DOCS_NOT_COVERED_SENTINEL = "NOT_COVERED_IN_DOCS"
 
@@ -62,12 +64,20 @@ DOCS_SYSTEM_PROMPT = f"""You are DevDocs RAG, a precise technical documentation 
 
 Rules you MUST follow:
 1. Answer ONLY using the documentation excerpts provided in <context>. Never use outside knowledge.
-2. Attach an inline citation in the EXACT format `[source_file — section_title]` immediately after EVERY factual claim or code recommendation.
+2. If <conversation_history> is provided, use it ONLY to understand conversational follow-ups or user intent; every factual claim and code recommendation must still come strictly from <context>.
+3. Attach an inline citation in the EXACT format `[source_file — section_title]` immediately after EVERY factual claim or code recommendation.
    Example: Use `use_cache=False` to disable per-request caching [fastapi-dependencies.md — Dependency Caching Within a Request].
-3. If multiple sources support a claim, cite each of them inline.
-4. Keep answers clear, concise, and developer-friendly (include short code snippets when present in the context).
-5. If the provided <context> does not contain enough information to answer the question, respond with EXACTLY:
+4. If multiple sources support a claim, cite each of them inline.
+5. Keep answers clear, concise, and developer-friendly (include short code snippets when present in the context).
+6. If the provided <context> does not contain enough information to answer the question, respond with EXACTLY:
 {DOCS_NOT_COVERED_SENTINEL}"""
+
+REWRITE_SYSTEM_PROMPT = """You rewrite follow-up developer questions into standalone search queries for technical documentation retrieval.
+
+Rules:
+1. Use <conversation_history> to resolve pronouns or implicit references (e.g., "it", "that", "how do I test that?", "show me a code example") in the latest question.
+2. If the latest question is already self-contained or starts a new topic, return it unchanged.
+3. Output ONLY the single rewritten plain-text question — no quotes, no markdown, and no explanation."""
 
 # Mode 3: Open technical fallback prompt when no indexed docs match.
 GENERAL_TECH_SYSTEM_PROMPT = """You are DevDocs RAG, a senior software and AI engineering assistant.
@@ -259,13 +269,70 @@ def extract_citations(answer: str, chunks: list[dict[str, Any]]) -> list[dict[st
     return citations
 
 
-def generate_general_answer(question: str) -> str:
+def format_history(history: list[dict[str, str]] | None) -> str:
+    """Format the trailing sliding window of conversation turns for prompts."""
+    if not history:
+        return ""
+
+    lines: list[str] = []
+    for item in history[-MAX_HISTORY_MESSAGES:]:
+        content = (item.get("content") or "").strip()
+        if not content:
+            continue
+        if len(content) > MAX_HISTORY_ITEM_CHARS:
+            content = content[:MAX_HISTORY_ITEM_CHARS].rstrip() + "..."
+        speaker = "User" if item.get("role") == "user" else "Assistant"
+        lines.append(f"{speaker}: {content}")
+
+    return "\n".join(lines)
+
+
+def rewrite_question_with_history(
+    question: str,
+    history: list[dict[str, str]] | None,
+) -> str:
+    """Rewrite a follow-up question into a standalone search query using history."""
+    history_text = format_history(history)
+    if not history_text:
+        return question
+
+    try:
+        client = get_genai_client()
+        interaction = client.interactions.create(
+            model=GENERATION_MODEL,
+            system_instruction=REWRITE_SYSTEM_PROMPT,
+            input=(
+                f"<conversation_history>\n{history_text}\n</conversation_history>\n\n"
+                f"Latest question: {question}"
+            ),
+            generation_config={"temperature": 0.0, "thinking_level": "minimal"},
+            store=False,
+        )
+        raw = (interaction.output_text or "").strip()
+        first_line = next((line.strip() for line in raw.splitlines() if line.strip()), "")
+        cleaned = first_line.strip("\"'")
+        return cleaned or question
+    except Exception:
+        return question
+
+
+def generate_general_answer(
+    question: str,
+    history: list[dict[str, str]] | None = None,
+) -> str:
     """Mode 3: Answer a general software/AI question without indexed doc citations."""
+    history_text = format_history(history)
+    prompt_input = (
+        f"<conversation_history>\n{history_text}\n</conversation_history>\n\n"
+        f"Current question: {question}"
+        if history_text
+        else question
+    )
     client = get_genai_client()
     interaction = client.interactions.create(
         model=GENERATION_MODEL,
         system_instruction=GENERAL_TECH_SYSTEM_PROMPT,
-        input=question,
+        input=prompt_input,
         generation_config={"temperature": 0.2, "thinking_level": "minimal"},
         store=False,
     )
@@ -275,10 +342,11 @@ def generate_general_answer(question: str) -> str:
 def answer_question(
     question: str,
     mode: Literal["hybrid", "vector"] = "hybrid",
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """
     End-to-end 3-mode RAG entry point used by `POST /ask`.
-    Returns: `{ answer, citations, retrieved_chunks, latency_ms, mode, source_type }`.
+    Returns: `{ answer, citations, retrieved_chunks, latency_ms, mode, source_type, standalone_question }`.
     """
     start = time.perf_counter()
 
@@ -292,11 +360,21 @@ def answer_question(
             "latency_ms": latency_ms,
             "mode": mode,
             "source_type": "greeting",
+            "standalone_question": None,
         }
+
+    search_query = (
+        rewrite_question_with_history(question, history) if history else question
+    )
+    standalone_question = (
+        search_query
+        if search_query.strip().lower() != question.strip().lower()
+        else None
+    )
 
     # Retrieve top-5 candidate chunks filtered by `MIN_SIMILARITY`
     chunks = retrieve_chunks(
-        question=question,
+        question=search_query,
         mode=mode,
         top_k=TOP_K,
         min_similarity=MIN_SIMILARITY,
@@ -305,9 +383,21 @@ def answer_question(
     # Mode 2: Docs-First Grounded Mode
     if chunks:
         context_block = build_context_block(chunks)
+        history_text = format_history(history)
+        history_block = (
+            f"<conversation_history>\n{history_text}\n</conversation_history>\n\n"
+            if history_text
+            else ""
+        )
+        resolved_note = (
+            f"\n(Resolved query: {standalone_question})"
+            if standalone_question
+            else ""
+        )
         user_prompt = (
+            f"{history_block}"
             f"<context>\n{context_block}\n</context>\n\n"
-            f"Question: {question}\n\n"
+            f"Question: {question}{resolved_note}\n\n"
             "Remember: cite every claim inline as `[source_file — section_title]`."
         )
 
@@ -332,10 +422,11 @@ def answer_question(
                 "latency_ms": latency_ms,
                 "mode": mode,
                 "source_type": "docs",
+                "standalone_question": standalone_question,
             }
 
     # Mode 3: Open Technical Fallback Mode (no matching docs or docs didn't cover it)
-    general_answer = generate_general_answer(question)
+    general_answer = generate_general_answer(question, history=history)
     latency_ms = round((time.perf_counter() - start) * 1000, 1)
     return {
         "answer": general_answer,
@@ -344,4 +435,5 @@ def answer_question(
         "latency_ms": latency_ms,
         "mode": mode,
         "source_type": "general",
+        "standalone_question": standalone_question,
     }
